@@ -64,7 +64,7 @@ from .model import (
     Weather,
 )
 from .options import _LENIENT, ParseOptions
-from .packet import Packet, PathEntry
+from .packet import Packet, PathEntry, _mark_agreed
 from .symbols import Symbol
 
 C = DiagnosticCode
@@ -239,7 +239,8 @@ def decode_tnc2(line: bytes | str, options: ParseOptions = _LENIENT) -> Packet:
         _header_error(ctx, C.INVALID_HEADER if gt <= 0 else C.INVALID_ADDRESS)
     source, destination, path = parse_tnc2_header(header_bytes.decode("ascii"), ctx)
     data = decode_info(info, destination, ctx)
-    return Packet(source, destination, path, info, data, tuple(ctx.diags))
+    packet = Packet(source, destination, path, info, data, tuple(ctx.diags))
+    return _mark_agreed(packet) if options == _LENIENT else packet
 
 
 def _ax25_address(ctx: Ctx, raw: bytes) -> tuple[str, bool]:
@@ -302,7 +303,8 @@ def decode_ax25(frame: bytes, options: ParseOptions = _LENIENT) -> Packet:
     path = tuple(PathEntry(name, j <= last) for j, (name, _) in enumerate(digis))
     info = frame[i + 2 :]
     data = decode_info(info, destination, ctx)
-    return Packet(source, destination, path, info, data, tuple(ctx.diags))
+    packet = Packet(source, destination, path, info, data, tuple(ctx.diags))
+    return _mark_agreed(packet) if options == _LENIENT else packet
 
 
 def decode_kiss(frame: bytes, options: ParseOptions = _LENIENT) -> Packet:
@@ -1587,7 +1589,8 @@ def _third_party(s: str, destination: str, ctx: Ctx) -> AprsData:
         ctx.fail(C.INVALID_THIRD_PARTY)
     info = body[colon + 1 :].encode("latin-1")
     data = decode_info(info, dest, inner)
-    return ThirdParty(Packet(source, dest, path, info, data, tuple(inner.diags), third_party=True))
+    packet = Packet(source, dest, path, info, data, tuple(inner.diags), third_party=True)
+    return ThirdParty(_mark_agreed(packet) if ctx.options == _LENIENT else packet)
 
 
 _HANDLERS = {

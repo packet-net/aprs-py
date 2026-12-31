@@ -22,6 +22,16 @@ def _is_q_construct(call: str) -> bool:
     return len(call) == 3 and call.startswith("qA") and call[2].isascii() and call[2].isalpha()
 
 
+def _mark_agreed(packet: Packet) -> Packet:
+    """Remember that ``packet``'s data was decoded from its info under its destination.
+
+    Writing it then need not decode it again to check the data still reads as given,
+    unless its info, data or destination is replaced.
+    """
+    object.__setattr__(packet, "_agreed", (packet.info, packet.data, packet.destination))
+    return packet
+
+
 def _reads_as_given(packet: Packet) -> str | None:
     """Why the information field of ``packet`` read under its destination is not the data held with
     it, or None when it is. The header changes a reading only through a Mic-E destination, but data,
@@ -33,6 +43,17 @@ def _reads_as_given(packet: Packet) -> str | None:
     fifth ``}`` matches whatever its field decodes to on its own."""
     from ._readback import held_mismatch
     from .model import Unrecognized, UnrecognizedReason
+
+    # A packet the decoder marked agreed still holds the info, data and destination it was
+    # decoded from, so reading it again would only repeat the decoder's own work.
+    agreed = packet._agreed
+    if (
+        agreed is not None
+        and agreed[0] is packet.info
+        and agreed[1] is packet.data
+        and agreed[2] == packet.destination
+    ):
+        return None
 
     data = packet.data
     if (
@@ -111,6 +132,11 @@ class Packet:
     diagnostics: tuple[Diagnostic, ...] = ()
     third_party: bool = False
     _built: bool = field(default=False, repr=False, compare=False, kw_only=True)
+    # The (info, data, destination) the decoder read this packet from, when it marked
+    # the packet agreed; writing need not decode it again while they are still held.
+    _agreed: tuple[bytes, AprsData, str] | None = field(
+        default=None, repr=False, compare=False, kw_only=True
+    )
 
     @property
     def q_construct(self) -> QConstruct | None:

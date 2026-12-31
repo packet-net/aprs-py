@@ -93,7 +93,7 @@ class NeutralFormError(AprsError):
 
 
 _SKIP = frozenset(
-    {"analog_text", "coefficients_text", "latitude_text", "longitude_text", "altitude_in_comment", "_built"}
+    {"analog_text", "coefficients_text", "latitude_text", "longitude_text", "altitude_in_comment", "_built", "_agreed"}
 )
 _KEEP_EMPTY = frozenset({"reply_ack"})
 _OMIT_ZERO = frozenset({"ambiguity", "destination_ssid"})
